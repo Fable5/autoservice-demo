@@ -9,6 +9,19 @@
     ["Цены", "prices.html", "prices"], ["О нас", "about.html", "about"],
     ["Работы", "works.html", "works"], ["Контакты", "contacts.html", "contacts"]
   ];
+  const serviceDiagrams = {
+    maintenance: "lift", diagnostics: "photo", engine: "engine", suspension: "chassis",
+    electrics: "photo", electric: "photo", tires: "brakes", ac: "photo"
+  };
+  const workFilterPaths = {
+    "Все": "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+    "Диагностика": "M3 5h18v13H3z M6 12h3l2-4 3 6 2-3h2 M9 21h6m-3-3v3",
+    "ТО": "M21 5a5 5 0 0 1-6.5 6.4l-8 8a2.1 2.1 0 0 1-3-3l8-8A5 5 0 0 1 17.9 2l-3.1 3.1 3.1 3.1z",
+    "Подвеска": "M12 2v3m0 14v3 M7 5h10M7 19h10 M12 5v14 M6 8l12 2m-12 2 12 2m-12 2 12 2",
+    "Двигатель": "M3 9h4l3-3h6v3h4v3h2v6h-4l-2 2H8l-3-4H3z M1 9v7m9-13h6m-3 0v3",
+    "Шиномонтаж": "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z M18 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0z M12 6v6l5 3m-5-3-5 3",
+    "Автоэлектрика": "M3 7h18v13H3z M7 7V4h3v3m4 0V4h3v3 M6 13h5m-2.5-2.5v5M14 13h4"
+  };
 
   function node(tag, className, text) {
     const element = document.createElement(tag);
@@ -21,6 +34,37 @@
     const element = node("a", className, label);
     element.href = href;
     return element;
+  }
+
+  function trackHeaderScroll(header) {
+    let headerHeight = 0;
+    let previousScroll = Math.max(0, window.scrollY);
+    let directionStart = previousScroll;
+    let previousDirection = 0;
+
+    function measureHeader() {
+      headerHeight = header.getBoundingClientRect().height;
+      document.documentElement.style.setProperty("--site-header-height", `${headerHeight}px`);
+    }
+
+    measureHeader();
+    new ResizeObserver(measureHeader).observe(header);
+
+    window.addEventListener("scroll", () => {
+      const scroll = Math.max(0, window.scrollY);
+      const direction = Math.sign(scroll - previousScroll);
+      if (!direction) return;
+
+      if (direction !== previousDirection) directionStart = previousScroll;
+      if (scroll <= headerHeight) {
+        header.classList.remove("is-hidden");
+      } else if (Math.abs(scroll - directionStart) >= 8) {
+        header.classList.toggle("is-hidden", direction > 0);
+      }
+
+      previousScroll = scroll;
+      previousDirection = direction;
+    }, { passive: true });
   }
 
   function renderShell() {
@@ -57,7 +101,6 @@
       });
       nav.append(list);
       const cta = link("Записаться", "contacts.html#booking", "button button--small button--accent header-cta");
-      cta.append(node("span", "", "↗"));
       wrap.append(brand, toggle, nav, cta);
       header.append(wrap);
       if (config.showDemoBanner) {
@@ -65,6 +108,7 @@
         header.append(banner);
       }
       headerHost.append(header);
+      trackHeaderScroll(header);
 
       toggle.addEventListener("click", () => {
         const open = toggle.getAttribute("aria-expanded") !== "true";
@@ -97,7 +141,7 @@
       const footerPhone = config.phoneLink ? link(config.phone, config.phoneLink, "footer-contact footer-contact--link") : node("p", "footer-contact", config.phone);
       contactCol.append(footerPhone, node("p", "footer-contact", config.address), node("p", "footer-contact", config.hours));
       const bottom = node("div", "container footer-bottom");
-      bottom.append(node("p", "", `© ${new Date().getFullYear()} ${config.name}. Демонстрационный шаблон.`), link("Обработка данных", "privacy.html", "footer-link"));
+      bottom.append(node("p", "", `© ${new Date().getFullYear()} ${config.name}. Демонстрационный проект.`), link("Обработка данных", "privacy.html", "footer-link"));
       wrap.append(identity, navCol, contactCol);
       footer.append(wrap, bottom);
       footerHost.append(footer);
@@ -110,10 +154,15 @@
     return service.priceType === "from" ? `от ${formatted}` : formatted;
   }
 
+  function setCardPhoto(element, image, serviceId) {
+    element.style.setProperty("--card-photo", `url("${new URL(image, document.baseURI).href}")`);
+    element.dataset.diagram = serviceDiagrams[serviceId] || "gears";
+  }
+
   function serviceCard(service) {
     const article = node("article", "service-card reveal");
     const imageLink = link("", `service.html?id=${encodeURIComponent(service.id)}`, "service-card__image");
-    imageLink.style.backgroundImage = `url("${service.image}")`;
+    setCardPhoto(imageLink, service.image, service.id);
     imageLink.setAttribute("aria-label", `Подробнее: ${service.title}`);
     const body = node("div", "service-card__body");
     const meta = node("div", "card-meta");
@@ -129,10 +178,9 @@
   function workCard(work) {
     const article = node("article", "work-card reveal");
     const photo = node("div", "work-card__photo");
-    photo.style.backgroundImage = `url("${work.image}")`;
+    setCardPhoto(photo, work.image, work.id.replace(/^work-/, ""));
     photo.setAttribute("role", "img");
     photo.setAttribute("aria-label", work.alt);
-    photo.append(node("span", "work-demo-badge", "Пример оформления"));
     const body = node("div", "work-card__body");
     body.append(node("span", "category-label", work.category), node("h3", "", work.title), node("p", "work-card__vehicle", work.vehicle), node("p", "", work.description));
     article.append(photo, body);
@@ -148,7 +196,7 @@
   function renderHome() {
     fillList("benefits", data.benefits, (item) => {
       const card = node("article", "benefit-card reveal");
-      card.append(node("span", "benefit-card__number", item.number), node("h3", "", item.title), node("p", "", item.text));
+      card.append(node("h3", "", item.title), node("p", "", item.text));
       return card;
     });
     fillList("featured-services", data.services.filter((item) => item.featured).slice(0, 4), serviceCard);
@@ -172,17 +220,19 @@
     const id = new URLSearchParams(window.location.search).get("id");
     const service = data.services.find((item) => item.id === id) || data.services[0];
     document.title = `${service.title} — ${config.name}`;
-    const crumb = node("p", "eyebrow");
-    crumb.append(link("Услуги", "services.html", "breadcrumb-link"), node("span", "eyebrow__line"), node("span", "", service.category));
+    const crumb = node("p", "eyebrow breadcrumb");
+    const separator = node("span", "", "/");
+    separator.setAttribute("aria-hidden", "true");
+    crumb.append(link("Услуги", "services.html", "breadcrumb-link"), separator, node("span", "", service.category));
     const grid = node("div", "service-detail__grid");
     const copy = node("div", "service-detail__copy");
-    copy.append(crumb, node("h1", "", service.title), node("p", "large-copy", service.description), node("div", "service-detail__price", priceLabel(service)), node("p", "muted-copy", "Демонстрационная стоимость. Итоговая цена зависит от автомобиля и объёма согласованных работ."));
+    copy.append(crumb, node("h1", "", service.title), node("p", "large-copy", service.description), node("div", "service-detail__price", priceLabel(service)), node("p", "muted-copy", "Услуга и условия приведены для примера."));
     const taskTitle = node("h2", "detail-subtitle", "Что может входить");
     const tasks = node("ul", "check-list");
     (service.tasks || []).forEach((task) => tasks.append(node("li", "", task)));
     copy.append(taskTitle, tasks, link("Записаться на услугу", `contacts.html?service=${encodeURIComponent(service.id)}#booking`, "button button--accent"));
     const image = node("div", "service-detail__image");
-    image.style.backgroundImage = `url("${service.image}")`;
+    setCardPhoto(image, service.image, service.id);
     image.setAttribute("role", "img");
     image.setAttribute("aria-label", service.alt);
     grid.append(copy, image);
@@ -197,7 +247,13 @@
       const service = data.services.find((item) => item.id === row.serviceId);
       if (!service) return;
       const tr = node("tr");
-      tr.append(node("th", "price-service", service.title), node("td", "", row.note), node("td", "price-value", priceLabel({ priceType: row.type, price: row.value })));
+      const heading = node("th", "price-service", service.title);
+      heading.scope = "row";
+      heading.append(node("span", "price-note--mobile", row.note));
+      const price = node("td", "price-value");
+      const tone = row.type === "request" || row.value == null ? "price-tag price-tag--request" : "price-tag";
+      price.append(node("span", tone, priceLabel({ priceType: row.type, price: row.value })));
+      tr.append(heading, node("td", "price-note", row.note), price);
       host.append(tr);
     });
     fillList("faq-list", data.faqs, (faq) => {
@@ -208,11 +264,23 @@
   }
 
   function renderAbout() {
-    fillList("principles", data.principles, (item, index) => {
+    fillList("principles", data.principles, (item) => {
       const card = node("article", "principle-card reveal");
-      card.append(node("span", "principle-card__number", `0${index + 1}`), node("h3", "", item.title), node("p", "", item.text));
+      card.append(node("h3", "", item.title), node("p", "", item.text));
       return card;
     });
+  }
+
+  function workFilterIcon(category) {
+    const namespace = "http://www.w3.org/2000/svg";
+    const icon = document.createElementNS(namespace, "svg");
+    icon.setAttribute("class", "filter-icon");
+    icon.setAttribute("viewBox", "0 0 24 24");
+    icon.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(namespace, "path");
+    path.setAttribute("d", workFilterPaths[category] || workFilterPaths["Все"]);
+    icon.append(path);
+    return icon;
   }
 
   function renderWorks() {
@@ -224,6 +292,7 @@
       const button = node("button", `filter-button${index === 0 ? " is-active" : ""}`, category);
       button.type = "button";
       button.setAttribute("aria-pressed", String(index === 0));
+      button.prepend(workFilterIcon(category));
       button.addEventListener("click", () => {
         filterHost.querySelectorAll("button").forEach((item) => {
           item.classList.toggle("is-active", item === button);
@@ -275,7 +344,7 @@
         name: name.value.trim().length >= 2 ? "" : "Введите имя (не менее 2 символов).",
         phone: phoneDigits.length >= 10 && phoneDigits.length <= 15 ? "" : "Проверьте номер: нужно от 10 до 15 цифр.",
         service: service.value ? "" : "Выберите направление.",
-        consent: consent.checked ? "" : "Подтвердите согласие, чтобы продолжить."
+        consent: consent.checked ? "" : "Подтвердите, что ознакомились с информацией об обработке данных."
       };
       [["name-error", errors.name, name], ["phone-error", errors.phone, phone], ["service-error", errors.service, service], ["consent-error", errors.consent, consent]].forEach(([id, message, field]) => {
         document.getElementById(id).textContent = message;
@@ -288,7 +357,7 @@
         return;
       }
       const selectedName = service.options[service.selectedIndex].textContent;
-      status.textContent = `Демонстрационная проверка выполнена. Вы выбрали «${selectedName}». Для приёма реальных заявок подключите обработчик формы.`;
+      status.textContent = `Заявка заполнена. Вы выбрали «${selectedName}».`;
       demoSubmitLocked = true;
       const submitButton = form.querySelector("button[type='submit']");
       submitButton.disabled = true;
